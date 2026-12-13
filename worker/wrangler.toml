@@ -1,0 +1,25 @@
+name = "crane-api"
+main = "src/index.ts"
+compatibility_date = "2026-10-01"
+
+# 서버 주소: https://api.ohsangplay.com/crane (오상플레이 공용 API 도메인을 앱마다 경로로 나눠 쓴다)
+# /crane은 src/routing.ts가 떼고 처리한다.
+routes = [
+  { pattern = "api.ohsangplay.com/crane/*", zone_name = "ohsangplay.com" },
+]
+workers_dev = true
+
+# 사용 기록(익명 날짜별 횟수): 하나만 쓴다 (무료 플랜은 SQLite 기반 클래스)
+[[durable_objects.bindings]]
+name = "STATS"
+class_name = "CraneStats"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["CraneStats"]
+
+[vars]
+# 기록을 보낼 수 있는 화면 주소.
+#   https://appassets.androidplatform.net  안드로이드 앱 (WebViewAssetLoader)
+#   null                                   iOS 앱 (파일에서 읽은 화면은 Origin이 null)
+ALLOWED_ORIGINS = "https://thousand-paper-cranes.ohsangplay.com,https://appassets.androidplatform.net,null,http://localhost,http://127.0.0.1"

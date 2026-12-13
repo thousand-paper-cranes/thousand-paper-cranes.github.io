@@ -42,18 +42,62 @@ s = s[:a] + '''function grantAd(){ S.adDate=today(); for(let i=0;i<AD_BONUS;i++)
 let adBusy=false;
 window.onAdResult=function(ok){
   adBusy=false; const b=$('#adBtn'); if(b){ b.disabled=false; b.textContent=`광고 보고 색종이 ${AD_BONUS}장 더 받기`; }
+  track(ok==='reward'?'reward_done':ok==='unavailable'?'reward_notready':'reward_skip');
   if(ok==='reward') grantAd();
   else if(ok==='unavailable') toast('광고를 불러오지 못했어요. 잠시 후 다시 눌러주세요');
   else if(ok==='closed') toast('광고를 끝까지 보면 색종이를 받을 수 있어요');
 };
 function showAd(){
   if(S.adDate===today()||adBusy) return;
+  track('reward_click');
   if(NATIVE){ adBusy=true; const b=$('#adBtn'); if(b){ b.disabled=true; b.textContent='광고를 불러오는 중이에요'; } NATIVE.showRewardedAd(); return; }
   const a=document.createElement('div'); a.className='ad'; a.innerHTML=`<b>광고 영역</b><span>미리보기라 실제 광고 대신 3초 기다려요</span><span id="adc">3</span>`;
   document.body.appendChild(a); let c=3;
-  const iv=setInterval(()=>{ c--; const el=$('#adc'); if(el) el.textContent=c; if(c<=0){ clearInterval(iv); a.remove(); grantAd(); } },1000);
+  const iv=setInterval(()=>{ c--; const el=$('#adc'); if(el) el.textContent=c; if(c<=0){ clearInterval(iv); a.remove(); track('reward_done'); grantAd(); } },1000);
 }
 ''' + s[b:]
+# 익명 사용 기록: 미리보기의 빈 track()을 실제로 보내는 것으로 바꾼다 (worker/ 서버, api.ohsangplay.com/crane)
+R("function track(e,mode,k){}", r'''const STATS_URL='https://api.ohsangplay.com/crane/api/events';
+let STQ=[]; try{ STQ=JSON.parse(localStorage.getItem('cranejar.q'))||[]; }catch(e){ STQ=[]; }
+function appInfo(){ try{ return JSON.parse(NATIVE&&NATIVE.appInfo?NATIVE.appInfo():'{}')||{}; }catch(e){ return {}; } }
+function stSave(){ try{ localStorage.setItem('cranejar.q', JSON.stringify(STQ)); }catch(e){} }
+function track(e,mode,k){
+  if(!NATIVE||!NATIVE.appInfo) return;
+  STQ.push({e, mode: mode||'', k: k==null?'':String(k)}); if(STQ.length>300) STQ=STQ.slice(-300); stSave();
+  if(STQ.length>=30) stFlush();
+}
+function stDid(){ if(!S.did){ const a=new Uint8Array(12); crypto.getRandomValues(a); S.did=Array.from(a,b=>b.toString(16).padStart(2,'0')).join(''); save(); } return S.did; }
+let stBusy=false;
+function stFlush(){
+  if(stBusy||!STQ.length) return;
+  const info=appInfo(), batch=STQ.slice(0,60);
+  const body=JSON.stringify({did: stDid(), plat: info.plat||'web', ver: info.ver||'?', ev: batch});
+  if(IS_DEBUG){ try{ console.log('[stats]', body); }catch(e){} STQ.splice(0,batch.length); stSave(); return; }
+  stBusy=true;
+  fetch(STATS_URL,{method:'POST', mode:'no-cors', keepalive:true, headers:{'Content-Type':'text/plain'}, body})
+    .then(()=>{ STQ.splice(0,batch.length); stSave(); }).catch(()=>{}).finally(()=>{ stBusy=false; });
+}
+// 하루 한 번: 추적 허용(iOS)·알림(iOS)·위젯 개수·다크 모드
+function stStatus(){
+  const t=today(); let d=''; try{ d=localStorage.getItem('cranejar.st')||''; }catch(e){}
+  if(d===t) return; try{ localStorage.setItem('cranejar.st',t); }catch(e){}
+  const i=appInfo();
+  if(i.att) track('st_att','',i.att);
+  if(i.notif) track('st_notif','',i.notif);
+  if(i.widgets!=null) track('st_widget','',i.widgets>=3?'3+':String(i.widgets));
+  track('st_theme','',matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');
+}''')
+
+R('/* ---------- boot ---------- */', '''/* ---------- usage stats: launch ---------- */
+(function(){
+  if(!S.since){ const ts=[S.wishStart].concat(S.archive.map(a=>a.start)).filter(Boolean); S.since=ts.length?Math.min.apply(null,ts):Date.now(); save(); }
+  track('open', bucket((Date.now()-S.since)/864e5,[[1,'d0'],[2,'d1'],[7,'d2-6'],[28,'w1-3'],[1e9,'m1+']]), S.wish?'home':'onboard');
+  track('stock','',bucket(S.papers.length,[[0,'0'],[5,'1-5'],[10,'6-10'],[20,'11-20'],[1e9,'21+']]));
+  document.addEventListener('visibilitychange',()=>{ if(document.hidden){ track('session','',String(Math.min(10,sessionFolds))); sessionFolds=0; stStatus(); stFlush(); } });
+  setTimeout(stFlush,5000); setInterval(stFlush,30000);
+})();
+
+/* ---------- boot ---------- */''')
 R('/* ---------- boot ---------- */', '''/* ---------- back button (called by the app) ---------- */
 window.onBackPressed=function(){
   const m=document.querySelector('.modal'); if(m){ m.remove(); return true; }

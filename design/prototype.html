@@ -161,6 +161,9 @@ let S;
 function fresh(){ return {wish:'',wishStart:0,cranes:[],papers:[],lastGrant:'',adDate:'',dayOffset:0,totalFolded:0,archive:[]}; }
 function load(){ try{ const j = JSON.parse(localStorage.getItem(KEY)); if(j && typeof j==='object') return Object.assign(fresh(), j);}catch(e){} return fresh(); }
 function save(){ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){} }
+// 익명 사용 기록 (앱에서만 보낸다. 미리보기에서는 아무것도 하지 않음) — 소원 글 등 내용은 절대 보내지 않는다
+function track(e,mode,k){}
+function bucket(n,edges){ for(const [lim,label] of edges) if(n<=lim) return label; return edges[edges.length-1][1]; }
 S = load();
 
 function today(){ const d = new Date(); d.setDate(d.getDate() + (S.dayOffset||0));
@@ -170,7 +173,8 @@ function randColor(){ const ks = Object.keys(COLORS); const tot = ks.reduce((a,k
 function grantDaily(){
   if(!S.wish) return false;
   const t = today(); if(S.lastGrant === t) return false;
-  S.lastGrant = t; for(let i=0;i<DAILY;i++) S.papers.push(randColor()); save(); return true;
+  S.lastGrant = t; for(let i=0;i<DAILY;i++) S.papers.push(randColor()); save();
+  track('paper_grant','',bucket(S.papers.length,[[5,'5'],[10,'6-10'],[20,'11-20'],[1e9,'21+']])); return true;
 }
 function mulberry(a){ return function(){ a|=0; a=a+0x6D2B79F5|0; let t=Math.imul(a^a>>>15,1|a); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; } }
 
@@ -360,7 +364,7 @@ function renderOnboard(again){
   </section>`;
   const ta=$('#wishIn'), bt=$('#startBtn');
   ta.addEventListener('input',()=>bt.disabled=!ta.value.trim());
-  bt.onclick=()=>{ S.wish=ta.value.trim(); S.wishStart=Date.now(); S.cranes=[]; layout=[];
+  bt.onclick=()=>{ track('wish_set','',S.archive.length?'again':'first'); S.wish=ta.value.trim(); S.wishStart=Date.now(); S.cranes=[]; layout=[];
     const first=grantDaily(); save(); renderHome(); if(first) setTimeout(()=>toast('오늘의 색종이 5장이 도착했어요'),400); };
   drawMini();
 }
@@ -398,7 +402,7 @@ function renderHome(){
   </main>`;
   root.querySelectorAll('.sheet').forEach(b=>b.onclick=()=>{ selected=+b.dataset.i; renderHome(); });
   $('#foldBtn').onclick=()=>openFold(selected);
-  $('#adBtn').onclick=showAd;
+  $('#adBtn').onclick=showAd; if(!adUsed) trackOffer();
   $('#archBtn').onclick=showArchive;
   root.querySelectorAll('.modepick button').forEach(b=>b.onclick=()=>{ testMode=b.dataset.m==='auto'?null:b.dataset.m; try{ testMode?localStorage.setItem('cranejar.testMode',testMode):localStorage.removeItem('cranejar.testMode'); }catch(e){} renderHome(); toast(testMode==='fast'?'다음 학은 빠른 접기로 접어요':testMode==='guided'?'다음 학은 안내 모드로 접어요':'접은 수에 따라 자동으로 정해요'); });
   $('#tPaper').onclick=()=>{ for(let i=0;i<5;i++) S.papers.push(randColor()); save(); renderHome(); toast('색종이 5장을 넣었어요'); };
@@ -504,27 +508,31 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change',()=>{ if(
 
 /* ---------- fold screen ---------- */
 let F_ = null; // fold session
+let sessionFolds = 0; // 화면을 벗어나기 전까지 접은 학
 let testMode=null; try{ testMode=localStorage.getItem('cranejar.testMode'); }catch(e){}
+let offerDay=''; try{ offerDay=localStorage.getItem('cranejar.offer')||''; }catch(e){}
+function trackOffer(){ const t=today(); if(offerDay===t) return; offerDay=t; try{ localStorage.setItem('cranejar.offer',t); }catch(e){} track('reward_offer'); }
 function guided(){ if(testMode==='guided') return true; if(testMode==='fast') return false; return S.totalFolded < GUIDED_COUNT; }
 // 빠른 접기에서 한 번 끌면 같이 접히는 단계 묶음 (11단계 → 7번)
 const FAST_GROUPS=[[0,1],[2],[3],[4,5],[6],[7,8],[9,10]];
 function groupOf(i){ return F_.groups.findIndex(g=>g.includes(i)); }
 function openFold(idx){
   const key=S.papers[idx]; if(!key) return;
-  F_={idx,key,step:0,state:STATES[0],prep:null,t:0,help:false,done:false,auto:false,groups: guided() ? STEPS.map((_,i)=>[i]) : FAST_GROUPS};
+  F_={idx,key,step:0,state:STATES[0],prep:null,t:0,help:false,done:false,auto:false,groups: guided() ? STEPS.map((_,i)=>[i]) : FAST_GROUPS, mode: guided()?'guided':'fast', t0: Date.now(), spun:false};
+  track('game_start',F_.mode,bucket(S.totalFolded+1,[[1,'1'],[2,'2'],[3,'3'],[10,'4-10'],[30,'11-30'],[100,'31-100'],[300,'101-300'],[1e9,'301+']]));
   const ov=document.createElement('div'); ov.className='overlay'; ov.id='fold'; ov.setAttribute('role','dialog'); ov.setAttribute('aria-label','종이학 접기');
   ov.innerHTML=`<div class="ftop"><button class="x" id="fx" aria-label="접기 그만두기">✕</button><div class="steps" id="fsteps"></div><span class="mode" id="fmode"></span><button class="qbtn" id="fq" aria-label="안내 보기" hidden>?</button></div>
     <div class="stagewrap"><svg id="stage" viewBox="0 0 300 300" tabindex="0" aria-label="종이 접기 화면. 안내선을 따라 끌거나 엔터를 눌러 접어요"><g class="world" id="world"><g id="paper"></g><g id="guides"></g></g></svg></div>
     <div class="guide" id="fguide"></div>`;
   document.body.appendChild(ov);
-  $('#fx').onclick=closeFold; $('#fq').onclick=()=>{ F_.help=!F_.help; renderGuide(); };
+  $('#fx').onclick=closeFold; $('#fq').onclick=()=>{ F_.help=!F_.help; if(F_.help) track('fold_help',F_.mode); renderGuide(); };
   const st=$('#stage');
   st.addEventListener('pointerdown',onDown); st.addEventListener('pointermove',onMove); st.addEventListener('pointerup',onUp); st.addEventListener('pointercancel',onUp);
   st.addEventListener('keydown',e=>{ if(F_.done && /Arrow/.test(e.key)){ e.preventDefault(); if(e.key==='ArrowLeft') F_.yaw-=.2; if(e.key==='ArrowRight') F_.yaw+=.2; if(e.key==='ArrowUp') F_.pitch=Math.max(-0.5,F_.pitch-.12); if(e.key==='ArrowDown') F_.pitch=Math.min(1.2,F_.pitch+.12); drawPaper(); return; }
     if((e.key==='Enter'||e.key===' ') && !F_.done && !F_.auto){ e.preventDefault(); finishStep(); } });
   beginStep(true);
 }
-function closeFold(){ const o=$('#fold'); if(o) o.remove(); F_=null; }
+function closeFold(){ if(F_ && !F_.done) track('fold_quit',F_.mode,String(F_.step)); const o=$('#fold'); if(o) o.remove(); F_=null; }
 function fitTransform(state){
   const bb=bbox(state), w=bb.x1-bb.x0, h=bb.y1-bb.y0, s=Math.min(1.7,230/Math.max(w,h));
   const cx=(bb.x0+bb.x1)/2, cy=(bb.y0+bb.y1)/2;
@@ -589,7 +597,7 @@ function renderGuide(){
   }
 }
 let drag=null;
-function onDown(e){ if(F_&&F_.done){ drag={x:e.clientX,y:e.clientY,yaw:F_.yaw,pitch:F_.pitch,spin:true}; e.currentTarget.setPointerCapture(e.pointerId); return; }
+function onDown(e){ if(F_&&F_.done){ if(!F_.spun){ F_.spun=true; track('spin',F_.mode); } drag={x:e.clientX,y:e.clientY,yaw:F_.yaw,pitch:F_.pitch,spin:true}; e.currentTarget.setPointerCapture(e.pointerId); return; }
   if(!F_||F_.done||!F_.prep||F_.auto) return; drag={x:e.clientX,y:e.clientY}; e.currentTarget.setPointerCapture(e.pointerId); }
 function onMove(e){
   if(!drag) return;
@@ -620,6 +628,7 @@ function finishStep(){
 }
 function completeCrane(){
   F_.done=true; F_.prep=null; F_.yaw=VIEW_YAW; F_.pitch=VIEW_PITCH;
+  track('game_end',F_.mode,bucket((Date.now()-F_.t0)/1000,[[30,'lt30s'],[60,'30-60s'],[120,'1-2m'],[300,'2-5m'],[1e9,'5m+']]));
   const fit=fit3(); F_.scale=fit.s; $('#world').style.transform=fit.str;
   drawPaper(); drawGuides(); renderSteps(); renderGuide();
   const n=S.cranes.length+1, col=COLORS[F_.key];
@@ -631,6 +640,7 @@ function putInJar(){
   const {idx,key}=F_;
   S.papers.splice(idx,1); S.cranes.push(key); S.totalFolded++; save();
   const n=S.cranes.length, wasGuided=S.totalFolded===GUIDED_COUNT;
+  sessionFolds++; track('jar_put','',MILESTONES[n]?String(n):''); if(n===GOAL) track('wish_done');
   closeFold(); selected=0; renderHome(); setupJar(true);
   setTimeout(()=>{
     if(n>=GOAL) return showFinale();
@@ -642,12 +652,14 @@ function putInJar(){
 function showAd(){
   const a=document.createElement('div'); a.className='ad'; a.innerHTML=`<b>광고 영역</b><span>프로토타입이라 실제 광고 대신 3초 기다려요</span><span id="adc">3</span>`;
   document.body.appendChild(a); let c=3;
-  const iv=setInterval(()=>{ c--; const el=$('#adc'); if(el) el.textContent=c; if(c<=0){ clearInterval(iv); a.remove();
+  track('reward_click');
+  const iv=setInterval(()=>{ c--; const el=$('#adc'); if(el) el.textContent=c; if(c<=0){ clearInterval(iv); a.remove(); track('reward_done');
     S.adDate=today(); for(let i=0;i<AD_BONUS;i++) S.papers.push(randColor()); save(); renderHome(); toast(`색종이 ${AD_BONUS}장을 더 받았어요`); } },1000);
 }
 function strip(cr){ const n=cr.length, k=Math.max(1,Math.round(n/20)), out=[]; for(let i=0;i<n;i+=k) out.push(`<i style="background:${COLORS[cr[i]].c}"></i>`); return out.join(''); }
 function fmt(ts){ const d=new Date(ts); return `${d.getFullYear()}.${d.getMonth()+1}.${d.getDate()}`; }
 function showArchive(){
+  track('archive_open');
   const m=document.createElement('div'); m.className='modal';
   m.innerHTML=`<div class="card" role="dialog" aria-label="소원 보관함"><h3>소원 보관함</h3>
     ${S.archive.length?`<ul class="arch">${S.archive.slice().reverse().map(a=>`<li><span class="strip">${strip(a.cranes)}</span><div><div class="w">${esc(a.wish)}</div><div class="d">${fmt(a.start)} ~ ${fmt(a.end)} · 학 ${a.cranes.length}마리</div></div></li>`).join('')}</ul>`

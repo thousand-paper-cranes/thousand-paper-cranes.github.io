@@ -21,7 +21,7 @@ android {
         targetSdk = 36
         // GitHub Actions에서는 실행 번호가 버전 코드가 된다
         versionCode = System.getenv("VERSION_CODE")?.toIntOrNull() ?: 1
-        versionName = "1.0.0"
+        versionName = "1.1.0"
         manifestPlaceholders["admobAppId"] = admobAppId
     }
 

@@ -1,12 +1,15 @@
 import UIKit
 import WebKit
 import WidgetKit
+import AppTrackingTransparency
+import UserNotifications
 
 /// 접기·유리통 화면(www/index.html)을 띄우고, 화면이 부르는 window.Native를 네이티브 기능에 잇는다.
 ///   Native.isDebug()        디버그 빌드면 화면 아래 테스트 도구가 보인다
 ///   Native.vibrate(ms)      햅틱
 ///   Native.showRewardedAd() 보상형 광고 → window.onAdResult('reward' | 'closed' | 'unavailable')
 ///   Native.saveState(json)  상태를 App Group에 복사 (위젯, 알림, 기록 백업)
+///   Native.appInfo()        익명 사용 기록용 {plat, ver, att, notif, widgets} (JSON 글자)
 final class WebViewController: UIViewController, WKNavigationDelegate, WKScriptMessageHandler {
 
     private var web: WKWebView!
@@ -33,7 +36,8 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKScriptM
             isDebug: function(){ return \(isDebug ? "true" : "false"); },
             vibrate: function(ms){ post({t:'vibrate', ms: ms|0}); },
             showRewardedAd: function(){ post({t:'ad'}); },
-            saveState: function(json){ post({t:'state', json: String(json)}); }
+            saveState: function(json){ post({t:'state', json: String(json)}); },
+            appInfo: function(){ var o = {plat:'ios', ver:'\(Self.appVersion)'}; var n = window.__nativeInfo || {}; for (var k in n) o[k] = n[k]; return JSON.stringify(o); }
           };
           try{
             var b = \(backupLiteral);
@@ -85,6 +89,40 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKScriptM
     @objc private func becameActive() {
         // 날짜가 바뀌었으면 화면이 visibilitychange에서 오늘의 색종이를 지급한다. 알림은 다시 예약
         Reminders.shared.reschedule(state: CraneState.load())
+        refreshNativeInfo()
+    }
+
+    /// 버전 (예: 1.1.0-5). 사용 기록에 붙는다
+    static let appVersion: String = {
+        let info = Bundle.main.infoDictionary
+        let v = info?["CFBundleShortVersionString"] as? String ?? "?"
+        let b = info?["CFBundleVersion"] as? String ?? "?"
+        return "\(v)-\(b)"
+    }()
+
+    /// 추적 허용·알림·위젯 상태를 화면에 알려 둔다 (화면이 하루 한 번 익명 기록으로 보낸다)
+    private func refreshNativeInfo() {
+        let att: String
+        switch ATTrackingManager.trackingAuthorizationStatus {
+        case .authorized: att = "authorized"
+        case .denied: att = "denied"
+        case .restricted: att = "restricted"
+        default: att = "notDetermined"
+        }
+        UNUserNotificationCenter.current().getNotificationSettings { settings in
+            let notif: String
+            switch settings.authorizationStatus {
+            case .authorized, .provisional, .ephemeral: notif = "on"
+            case .denied: notif = "off"
+            default: notif = "unset"
+            }
+            WidgetCenter.shared.getCurrentConfigurations { result in
+                let widgets = (try? result.get())?.count ?? 0
+                DispatchQueue.main.async { [weak self] in
+                    self?.web?.evaluateJavaScript("window.__nativeInfo={att:'\(att)',notif:'\(notif)',widgets:\(widgets)}", completionHandler: nil)
+                }
+            }
+        }
     }
 
     // MARK: 바깥 링크는 Safari로
@@ -100,6 +138,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKScriptM
 
     // 디버그 빌드 + CRANE_SELFTEST 환경 변수일 때만: 시뮬레이터에서 소원 적기 → 학 한 마리 접기 → 통에 넣기를 자동으로 해 본다
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        refreshNativeInfo()
         #if DEBUG
         guard ProcessInfo.processInfo.environment["CRANE_SELFTEST"] == "1" else { return }
         let js = """

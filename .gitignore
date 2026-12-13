@@ -23,3 +23,6 @@ DerivedData/
 Thumbs.db
 ios/ThousandCranes.xcodeproj/
 ios/build/
+worker/node_modules/
+worker/.wrangler/
+worker/.dev.vars

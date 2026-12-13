@@ -26,3 +26,11 @@
 | `PLAY_SERVICE_ACCOUNT_JSON` | (선택) Play 자동 업로드 |
 
 글꼴(고운바탕, 고운돋움, 나눔손글씨 펜)은 SIL Open Font License이며 상용 한글 2,350자로 줄여 넣었다 (`assets/www/fonts/OFL.txt`).
+
+## 익명 사용 기록 (worker/)
+
+- 서버: `crane-api` Worker, https://api.ohsangplay.com/crane (Cloudflare, `.github/workflows/server.yml`이 main 푸시 때 배포)
+- 앱 화면이 `POST /api/events`로 이벤트를 모아 보낸다 (`tools/build_app_page.py`의 `track()`/`stFlush()`). 소원 글은 보내지 않는다.
+- 보기: `GET /api/stats?days=14` + `Authorization: Bearer STATS_KEY` → 리포트 사이트(report.ohsangplay.com)의 "천 마리 학"
+- 저장소 Secrets: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`(다른 앱과 같은 값), `STATS_KEY`(리포트 사이트 `KEY_CRANE`과 같은 값)
+- 이벤트 목록: `worker/src/events.ts`

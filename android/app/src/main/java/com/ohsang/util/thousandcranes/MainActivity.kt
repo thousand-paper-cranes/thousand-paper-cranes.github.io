@@ -2,6 +2,8 @@ package com.ohsang.util.thousandcranes
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
 import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Color
@@ -173,6 +175,20 @@ class MainActivity : Activity() {
         fun saveState(json: String) {
             CraneState.save(applicationContext, json)
             CraneWidget.updateAll(applicationContext)
+        }
+
+        /** 익명 사용 기록에 붙일 정보: 플랫폼·버전·홈 위젯 개수 */
+        @JavascriptInterface
+        fun appInfo(): String {
+            val widgets = runCatching {
+                AppWidgetManager.getInstance(applicationContext)
+                    .getAppWidgetIds(ComponentName(applicationContext, CraneWidget::class.java)).size
+            }.getOrDefault(0)
+            return JSONObject()
+                .put("plat", "android")
+                .put("ver", "${BuildConfig.VERSION_NAME}-${BuildConfig.VERSION_CODE}")
+                .put("widgets", widgets)
+                .toString()
         }
 
         @JavascriptInterface
