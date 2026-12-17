@@ -134,10 +134,7 @@ struct CraneWidgetView: View {
     }
 
     private var streakBadge: some View {
-        HStack(spacing: 2) {
-            Image(systemName: "flame.fill").font(.system(size: 9, weight: .bold))
-            Text("\(s.liveStreak)").font(.system(size: 11, weight: .bold, design: .rounded)).monospacedDigit()
-        }
+        Text("\(s.liveStreak)일").font(.system(size: 11, weight: .bold, design: .rounded)).monospacedDigit()
         .foregroundStyle(s.foldedToday ? Color.accent : Color.muted)
         .padding(.horizontal, 6).padding(.vertical, 2)
         .background(Capsule().fill((s.foldedToday ? Color.accent : Color.muted).opacity(0.14)))
@@ -155,7 +152,8 @@ struct CraneWidgetView: View {
                 .font(.system(size: 11, weight: s.paperWaiting ? .semibold : .regular))
                 .foregroundStyle(s.paperWaiting ? Color.accent : Color.muted)
         }
-        .overlay(alignment: .topTrailing) { if s.liveStreak >= 2 { streakBadge.offset(x: 6, y: -4) } }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .overlay(alignment: .topLeading) { if s.liveStreak >= 2 { streakBadge.offset(x: -4, y: -4) } }
     }
 
     private var medium: some View {
