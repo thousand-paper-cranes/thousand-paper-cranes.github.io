@@ -101,26 +101,17 @@ object JarRenderer {
         // 연속 출석 (왼쪽 위 작은 표). 오늘 접었으면 파랑, 아직이면 회색
         val streak = state.liveStreak
         if (streak >= 2 && state.wish.isNotEmpty()) {
-            val label = streak.toString()
+            val label = "${streak}일"
             val tp = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                textSize = s * 0.12f; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD); textAlign = Paint.Align.CENTER
+                textSize = s * 0.115f; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD); textAlign = Paint.Align.CENTER
             }
-            val w = tp.measureText(label) + s * 0.13f
-            val pill = RectF(s * 0.06f, s * 0.07f, s * 0.06f + w + s * 0.04f, s * 0.07f + s * 0.16f)
+            val w = tp.measureText(label) + s * 0.08f
+            val pill = RectF(s * 0.06f, s * 0.07f, s * 0.06f + w, s * 0.07f + s * 0.16f)
             p.style = Paint.Style.FILL
             p.color = if (state.foldedToday) pal.accent else (if (dark) 0xFF4A4E66.toInt() else 0xFFB9BCCB.toInt())
             c.drawRoundRect(pill, pill.height() / 2, pill.height() / 2, p)
-            // 작은 불꽃
-            val fx = pill.left + s * 0.055f; val fy = pill.centerY()
-            val flame = Path().apply {
-                moveTo(fx, fy - s * 0.05f)
-                cubicTo(fx + s * 0.045f, fy - s * 0.01f, fx + s * 0.03f, fy + s * 0.045f, fx, fy + s * 0.045f)
-                cubicTo(fx - s * 0.03f, fy + s * 0.045f, fx - s * 0.04f, fy, fx, fy - s * 0.05f)
-                close()
-            }
-            p.color = pal.bg; c.drawPath(flame, p)
             tp.color = pal.bg
-            c.drawText(label, pill.left + s * 0.075f + w / 2, pill.centerY() + tp.textSize * 0.36f, tp)
+            c.drawText(label, pill.centerX(), pill.centerY() + tp.textSize * 0.36f, tp)
         }
 
         // 오늘의 색종이 도착
