@@ -13,7 +13,14 @@ data class CraneState(
     val papers: Int = 0,
     val lastGrant: String = "",
     val dayOffset: Int = 0,
+    val streak: Int = 0,
+    val lastFold: String = "",
 ) {
+    /** 오늘 학을 접었는지 */
+    val foldedToday get() = lastFold == today(dayOffset)
+    /** 이어지고 있는 연속 출석 일수 (어제나 오늘 접었으면 유지) */
+    val liveStreak get() = if (foldedToday || lastFold == today(dayOffset - 1)) streak else 0
+
     val count get() = cranes.size
 
     /** 오늘 아직 색종이를 안 받았는지 (앱을 열면 받는다) */
@@ -46,6 +53,8 @@ data class CraneState(
                     papers = o.optJSONArray("papers")?.length() ?: 0,
                     lastGrant = o.optString("lastGrant", ""),
                     dayOffset = o.optInt("dayOffset", 0),
+                    streak = o.optInt("streak", 0),
+                    lastFold = o.optString("lastFold", ""),
                 )
             }.getOrDefault(CraneState())
         }

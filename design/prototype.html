@@ -534,7 +534,7 @@ function renderHome(){
   $('#adBtn').onclick=showAd; if(!adUsed) trackOffer();
   $('#archBtn').onclick=showArchive;
   $('#streakBtn').onclick=showCalendar;
-  if($('#saveBtn')){ track('streak_offer','',String(S.streak)); $('#saveBtn').onclick=()=>runAd('streak',()=>{ saveStreak(); renderHome(); celebrate({big:`${S.streak}<small>일</small>`,title:'연속 출석을 이어갔어요',text:`오늘 학을 접으면 연속 ${S.streak+1}일이 돼요`}); }); $('#saveSkip').onclick=()=>{ S.saveSkip=today(); save(); track('streak_skip','',String(S.streak)); renderHome(); }; }
+  if($('#saveBtn')){ onceDay('streakOffer',()=>track('streak_offer','',String(S.streak))); $('#saveBtn').onclick=()=>runAd('streak',()=>{ saveStreak(); renderHome(); celebrate({big:`${S.streak}<small>일</small>`,title:'연속 출석을 이어갔어요',text:`오늘 학을 접으면 연속 ${S.streak+1}일이 돼요`}); }); $('#saveSkip').onclick=()=>{ S.saveSkip=today(); save(); track('streak_skip','',String(S.streak)); renderHome(); }; }
   root.querySelectorAll('.modepick button').forEach(b=>b.onclick=()=>{ testMode=b.dataset.m==='auto'?null:b.dataset.m; try{ testMode?localStorage.setItem('cranejar.testMode',testMode):localStorage.removeItem('cranejar.testMode'); }catch(e){} renderHome(); toast(testMode==='fast'?'다음 학은 빠른 접기로 접어요':testMode==='guided'?'다음 학은 안내 모드로 접어요':'접은 수에 따라 자동으로 정해요'); });
   $('#tPaper').onclick=()=>{ for(let i=0;i<5;i++) S.papers.push(randColor()); save(); renderHome(); toast('색종이 5장을 넣었어요'); };
   $('#tNext').onclick=()=>{ S.dayOffset=(S.dayOffset||0)+1; save(); const g=grantDaily(); renderHome(); toast(g?'다음 날이에요. 오늘의 색종이 5장이 도착했어요':'다음 날이에요'); };
@@ -713,6 +713,7 @@ let sessionFolds = 0; // 화면을 벗어나기 전까지 접은 학
 let testMode=null; try{ testMode=localStorage.getItem('cranejar.testMode'); }catch(e){}
 let offerDay=''; try{ offerDay=localStorage.getItem('cranejar.offer')||''; }catch(e){}
 function trackOffer(){ const t=today(); if(offerDay===t) return; offerDay=t; try{ localStorage.setItem('cranejar.offer',t); }catch(e){} track('reward_offer'); }
+function onceDay(name,fn){ const k='cranejar.once.'+name, t=today(); try{ if(localStorage.getItem(k)===t) return; localStorage.setItem(k,t); }catch(e){} fn(); }
 function guided(){ if(testMode==='guided') return true; if(testMode==='fast') return false; return S.totalFolded < GUIDED_COUNT; }
 // 빠른 접기에서 한 번 끌면 같이 접히는 단계 묶음 (11단계 → 7번)
 const FAST_GROUPS=[[0,1],[2],[3],[4,5],[6],[7,8],[9,10]];

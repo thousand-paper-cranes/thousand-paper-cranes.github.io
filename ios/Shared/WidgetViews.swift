@@ -133,6 +133,16 @@ struct CraneWidgetView: View {
         .widgetBackground(Color.paperBg)
     }
 
+    private var streakBadge: some View {
+        HStack(spacing: 2) {
+            Image(systemName: "flame.fill").font(.system(size: 9, weight: .bold))
+            Text("\(s.liveStreak)").font(.system(size: 11, weight: .bold, design: .rounded)).monospacedDigit()
+        }
+        .foregroundStyle(s.foldedToday ? Color.accent : Color.muted)
+        .padding(.horizontal, 6).padding(.vertical, 2)
+        .background(Capsule().fill((s.foldedToday ? Color.accent : Color.muted).opacity(0.14)))
+    }
+
     private var small: some View {
         VStack(spacing: 4) {
             JarView(cranes: s.cranes).frame(width: 70, height: 88)
@@ -145,6 +155,7 @@ struct CraneWidgetView: View {
                 .font(.system(size: 11, weight: s.paperWaiting ? .semibold : .regular))
                 .foregroundStyle(s.paperWaiting ? Color.accent : Color.muted)
         }
+        .overlay(alignment: .topTrailing) { if s.liveStreak >= 2 { streakBadge.offset(x: 6, y: -4) } }
     }
 
     private var medium: some View {
@@ -170,7 +181,7 @@ struct CraneWidgetView: View {
                     }
                 }
                 .frame(height: 4)
-                Text(s.paperWaiting ? "오늘의 색종이 5장이 도착했어요" : (count >= Shared.goal ? "소원이 이루어지길 바랍니다" : "천 마리까지 \(Shared.goal - count)마리 · 색종이 \(s.papers.count)장"))
+                Text(s.paperWaiting ? "오늘의 색종이 5장이 도착했어요" : (s.liveStreak >= 2 ? (s.foldedToday ? "연속 \(s.liveStreak)일째 접고 있어요" : "오늘 접으면 연속 \(s.liveStreak + 1)일") : (count >= Shared.goal ? "소원이 이루어지길 바랍니다" : "천 마리까지 \(Shared.goal - count)마리 · 색종이 \(s.papers.count)장")))
                     .font(.system(size: 11, weight: s.paperWaiting ? .semibold : .regular))
                     .foregroundStyle(s.paperWaiting ? Color.accent : Color.muted)
                     .lineLimit(1)
@@ -259,7 +270,7 @@ struct CraneAccessoryView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(state.wish.isEmpty ? "천 마리 학" : state.wish)
                     .font(.system(size: 14, weight: .semibold)).lineLimit(1)
-                Text(state.wish.isEmpty ? "소원을 적고 첫 학을 접어요" : (state.paperWaiting ? "\(count) / 1000 · 색종이 도착" : "\(count) / 1000마리"))
+                Text(state.wish.isEmpty ? "소원을 적고 첫 학을 접어요" : (state.paperWaiting ? "\(count) / 1000 · 색종이 도착" : (state.liveStreak >= 2 ? "\(count) / 1000 · 연속 \(state.liveStreak)일" : "\(count) / 1000마리")))
                     .font(.system(size: 12)).monospacedDigit().lineLimit(1).opacity(0.85)
                 GeometryReader { g in
                     ZStack(alignment: .leading) {
@@ -275,6 +286,6 @@ struct CraneAccessoryView: View {
 
     /// 한 줄 (시계 위)
     private var inline: some View {
-        Text(state.wish.isEmpty ? "천 마리 학" : "학 \(count) / 1000")
+        Text(state.wish.isEmpty ? "천 마리 학" : (state.liveStreak >= 2 ? "학 \(count) · 연속 \(state.liveStreak)일" : "학 \(count) / 1000"))
     }
 }

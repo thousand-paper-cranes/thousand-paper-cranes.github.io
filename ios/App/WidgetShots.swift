@@ -16,7 +16,11 @@ enum WidgetShots {
         full.cranes = (0..<327).map { _ in keys.randomElement(using: &rng)! }
         full.papers = ["red","sky","gold"]
         full.lastGrant = CraneState.today()
+        full.cranes += ["pat_snow","foil","pat_flower"]
+        full.streak = 12
+        full.lastFold = CraneState.today()
         var waiting = full
+        waiting.lastFold = CraneState.today(offset: -1)
         waiting.lastGrant = "2000-01-01"
         let empty = CraneState()
 

@@ -21,6 +21,9 @@ object JarRenderer {
         "green" to 0x2F9A60, "sky" to 0x5DB6E4, "blue" to 0x2F6ED4, "navy" to 0x2F3F8E,
         "purple" to 0x7B56C1, "pink" to 0xEC79AE, "blush" to 0xF4B8CD, "mint" to 0x6AD0BD,
         "gold" to 0xD3A73A, "silver" to 0xB9BEC8,
+        // 연속 출석 선물 종이 (위젯에서는 대표색)
+        "pat_check" to 0xE9A497, "pat_dot" to 0xD9473F, "pat_flower" to 0xF0A3C0, "pat_snow" to 0x4F8FD6,
+        "pat_stripe" to 0x7FD0C0, "pat_star" to 0x2B3C7C, "foil" to 0xD9B24C,
     )
 
     private class Palette(dark: Boolean) {
@@ -94,6 +97,31 @@ object JarRenderer {
         p.typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD)
         p.textSize = s * (if (state.count >= 100) 0.19f else 0.21f)
         c.drawText(if (state.wish.isEmpty()) "소원" else state.count.toString(), s / 2, s * 0.90f, p)
+
+        // 연속 출석 (왼쪽 위 작은 표). 오늘 접었으면 파랑, 아직이면 회색
+        val streak = state.liveStreak
+        if (streak >= 2 && state.wish.isNotEmpty()) {
+            val label = streak.toString()
+            val tp = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                textSize = s * 0.12f; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD); textAlign = Paint.Align.CENTER
+            }
+            val w = tp.measureText(label) + s * 0.13f
+            val pill = RectF(s * 0.06f, s * 0.07f, s * 0.06f + w + s * 0.04f, s * 0.07f + s * 0.16f)
+            p.style = Paint.Style.FILL
+            p.color = if (state.foldedToday) pal.accent else (if (dark) 0xFF4A4E66.toInt() else 0xFFB9BCCB.toInt())
+            c.drawRoundRect(pill, pill.height() / 2, pill.height() / 2, p)
+            // 작은 불꽃
+            val fx = pill.left + s * 0.055f; val fy = pill.centerY()
+            val flame = Path().apply {
+                moveTo(fx, fy - s * 0.05f)
+                cubicTo(fx + s * 0.045f, fy - s * 0.01f, fx + s * 0.03f, fy + s * 0.045f, fx, fy + s * 0.045f)
+                cubicTo(fx - s * 0.03f, fy + s * 0.045f, fx - s * 0.04f, fy, fx, fy - s * 0.05f)
+                close()
+            }
+            p.color = pal.bg; c.drawPath(flame, p)
+            tp.color = pal.bg
+            c.drawText(label, pill.left + s * 0.075f + w / 2, pill.centerY() + tp.textSize * 0.36f, tp)
+        }
 
         // 오늘의 색종이 도착
         if (state.paperWaiting) {

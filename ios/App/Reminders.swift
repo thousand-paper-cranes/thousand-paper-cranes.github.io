@@ -46,6 +46,22 @@ final class Reminders: NSObject, UNUserNotificationCenterDelegate {
                 let trigger = UNCalendarNotificationTrigger(dateMatching: comps, repeats: false)
                 center.add(UNNotificationRequest(identifier: self.prefix + String(i), content: content, trigger: trigger))
             }
+
+            // 저녁 8시: 연속 출석이 끊기기 전에 한 번 더 (오늘 접었으면 내일 저녁으로)
+            center.removePendingNotificationRequests(withIdentifiers: [self.prefix + "evening"])
+            let live = state.liveStreak
+            if live >= 2 {
+                let base = state.foldedToday ? cal.date(byAdding: .day, value: 1, to: now) : now
+                if let base, let fire = cal.date(bySettingHour: 20, minute: 0, second: 0, of: base), fire > now {
+                    let ev = UNMutableNotificationContent()
+                    ev.title = "천 마리 학"
+                    ev.body = "오늘 학을 한 마리 접으면 연속 \(live + 1)일이에요. 출석 도장이 기다리고 있어요"
+                    ev.sound = .default
+                    let comps = cal.dateComponents([.year, .month, .day, .hour, .minute], from: fire)
+                    center.add(UNNotificationRequest(identifier: self.prefix + "evening",
+                                                     content: ev, trigger: UNCalendarNotificationTrigger(dateMatching: comps, repeats: false)))
+                }
+            }
         }
     }
 

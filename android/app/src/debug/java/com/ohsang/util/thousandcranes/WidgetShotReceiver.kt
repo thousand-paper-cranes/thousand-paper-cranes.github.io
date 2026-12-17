@@ -21,8 +21,10 @@ class WidgetShotReceiver : BroadcastReceiver() {
             cranes = List(327) { keys[rnd.nextInt(keys.size)] },
             papers = 3,
             lastGrant = CraneState.today(),
+            streak = 12,
+            lastFold = CraneState.today(),
         )
-        val waiting = full.copy(lastGrant = "2000-01-01")
+        val waiting = full.copy(lastGrant = "2000-01-01", lastFold = CraneState.today(-1))
         val few = full.copy(cranes = full.cranes.take(12))
         val almost = full.copy(cranes = List(940) { keys[rnd.nextInt(keys.size)] })
         val dir = File(context.getExternalFilesDir(null), "shots").apply { mkdirs() }

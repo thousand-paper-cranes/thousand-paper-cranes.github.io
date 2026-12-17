@@ -10,7 +10,7 @@ import UserNotifications
 ///   Native.showRewardedAd() 보상형 광고 → window.onAdResult('reward' | 'closed' | 'unavailable')
 ///   Native.saveState(json)  상태를 App Group에 복사 (위젯, 알림, 기록 백업)
 ///   Native.appInfo()        익명 사용 기록용 {plat, ver, att, notif, widgets} (JSON 글자)
-final class WebViewController: UIViewController, WKNavigationDelegate, WKScriptMessageHandler {
+final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
 
     private var web: WKWebView!
     private let light = UIImpactFeedbackGenerator(style: .light)
@@ -61,6 +61,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKScriptM
         web.scrollView.contentInsetAdjustmentBehavior = .never
         web.allowsLinkPreview = false
         web.navigationDelegate = self
+        web.uiDelegate = self
         if #available(iOS 16.4, *) { web.isInspectable = isDebug }
         view = web
     }
@@ -137,6 +138,12 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKScriptM
     }
 
     // 디버그 빌드 + CRANE_SELFTEST 환경 변수일 때만: 시뮬레이터에서 소원 적기 → 학 한 마리 접기 → 통에 넣기를 자동으로 해 본다
+    /// 통 기울이기(기기 방향)는 묻지 않고 허락한다. 화면 기울기만 쓰고 기록하지 않는다
+    func webView(_ webView: WKWebView, requestDeviceOrientationAndMotionPermissionFor origin: WKSecurityOrigin,
+                 initiatedByFrame frame: WKFrameInfo, decisionHandler: @escaping (WKPermissionDecision) -> Void) {
+        decisionHandler(.grant)
+    }
+
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         refreshNativeInfo()
         #if DEBUG

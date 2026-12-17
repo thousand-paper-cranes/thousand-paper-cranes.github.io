@@ -17,6 +17,9 @@ enum Shared {
         "green": 0x2F9A60, "sky": 0x5DB6E4, "blue": 0x2F6ED4, "navy": 0x2F3F8E,
         "purple": 0x7B56C1, "pink": 0xEC79AE, "blush": 0xF4B8CD, "mint": 0x6AD0BD,
         "gold": 0xD3A73A, "silver": 0xB9BEC8,
+        // 연속 출석 선물 종이 (위젯에서는 대표색으로)
+        "pat_check": 0xE9A497, "pat_dot": 0xD9473F, "pat_flower": 0xF0A3C0, "pat_snow": 0x4F8FD6,
+        "pat_stripe": 0x7FD0C0, "pat_star": 0x2B3C7C, "foil": 0xD9B24C,
     ]
 }
 
@@ -27,8 +30,10 @@ struct CraneState: Decodable {
     var lastGrant: String = ""
     var totalFolded: Int = 0
     var dayOffset: Int = 0
+    var streak: Int = 0
+    var lastFold: String = ""
 
-    enum CodingKeys: String, CodingKey { case wish, cranes, papers, lastGrant, totalFolded, dayOffset }
+    enum CodingKeys: String, CodingKey { case wish, cranes, papers, lastGrant, totalFolded, dayOffset, streak, lastFold }
 
     init() {}
 
@@ -40,6 +45,8 @@ struct CraneState: Decodable {
         lastGrant = (try? c.decode(String.self, forKey: .lastGrant)) ?? ""
         totalFolded = (try? c.decode(Int.self, forKey: .totalFolded)) ?? 0
         dayOffset = (try? c.decode(Int.self, forKey: .dayOffset)) ?? 0
+        streak = (try? c.decode(Int.self, forKey: .streak)) ?? 0
+        lastFold = (try? c.decode(String.self, forKey: .lastFold)) ?? ""
     }
 
     static func load() -> CraneState {
@@ -61,4 +68,9 @@ struct CraneState: Decodable {
 
     /// 오늘 아직 색종이를 받지 않았는지 (앱을 열면 받는다)
     var paperWaiting: Bool { !wish.isEmpty && lastGrant != CraneState.today(offset: dayOffset) }
+
+    /// 오늘 학을 접었는지
+    var foldedToday: Bool { lastFold == CraneState.today(offset: dayOffset) }
+    /// 지금 이어지고 있는 연속 출석 일수 (어제나 오늘 접었으면 유지, 아니면 0)
+    var liveStreak: Int { (foldedToday || lastFold == CraneState.today(offset: dayOffset - 1)) ? streak : 0 }
 }

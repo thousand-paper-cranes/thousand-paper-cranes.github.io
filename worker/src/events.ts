@@ -16,11 +16,18 @@ export const EVENTS = [
   'session', // 한 번 켜서 접은 학 수 (k: 0~9, 10 이상은 10) — 화면을 벗어날 때
   'stock', // 켰을 때 남은 색종이 (k: 0/1-5/6-10/11-20/21+)
   'reward_offer', // 보상형 버튼이 보임 (하루 한 번만 셈)
-  'reward_click', // 보상형 버튼을 누름
+  'reward_click', // 보상형 버튼을 누름 (mode: paper=색종이 +5 / streak=연속 이어가기)
   'reward_notready', // 광고를 불러오지 못함
   'reward_done', // 끝까지 보고 색종이 받음
   'reward_skip', // 중간에 닫음
   'archive_open', // 소원 보관함 열기
+  'streak_gift', // 연속 출석 선물 받음 (mode: pattern/foil, k: 연속 일수)
+  'streak_reset', // 연속 기록이 끊겨 1일부터 (k: 끊긴 기록 구간)
+  'streak_offer', // 광고로 이어가기 카드가 보임 (k: 연속 일수)
+  'streak_saved', // 광고 보고 이어감 (k: 연속 일수)
+  'streak_skip', // 이어가기 '괜찮아요' (k: 연속 일수)
+  'calendar_open', // 출석 도장 달력 열기 (k: 연속 구간)
+  'tilt', // 통 기울이기를 씀 — 실행당 한 번 (k: device/drag)
   'wish_done', // 천 마리 완성
   'st_att', // (iOS) 추적 허용 상태 (k: authorized/denied/restricted/notDetermined) — 하루 한 번
   'st_notif', // 알림 허용 상태 (k: on/off/unset) — 하루 한 번
