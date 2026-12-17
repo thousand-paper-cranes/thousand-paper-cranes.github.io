@@ -36,26 +36,30 @@ R("function save(){ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e)
   "function save(){ const j=JSON.stringify(S); try{ localStorage.setItem(KEY, j); }catch(e){} try{ if(NATIVE&&NATIVE.saveState) NATIVE.saveState(j); }catch(e){} }")
 R("if(navigator.vibrate) try{navigator.vibrate(12);}catch(e){}", "haptic(12);")
 R("  S.papers.splice(idx,1); S.cranes.push(key);", "  haptic(30);\n  S.papers.splice(idx,1); S.cranes.push(key);")
-# 광고
-a = s.index('function showAd(){'); b = s.index('function strip(')
-s = s[:a] + '''function grantAd(){ S.adDate=today(); for(let i=0;i<AD_BONUS;i++) S.papers.push(randColor()); save(); renderHome(); toast(`색종이 ${AD_BONUS}장을 더 받았어요`); }
-let adBusy=false;
+# 광고: 미리보기의 runAd()를 네이티브 보상형 광고로 바꾼다 (purpose: paper | streak)
+R("function haptic(ms){ try{ if(navigator.vibrate) navigator.vibrate(ms); }catch(e){} }\n", "")
+a = s.index('/* ---------- ad ---------- */'); b = s.index('/* ---------- ad end ---------- */')
+s = s[:a] + """/* ---------- ad ---------- */
+let adBusy=false, adPending=null;
+function adButtons(on,text){ ['#adBtn','#saveBtn'].forEach(id=>{ const b=$(id); if(b){ b.disabled=!on; if(text&&!on) b.textContent=text; } }); }
 window.onAdResult=function(ok){
-  adBusy=false; const b=$('#adBtn'); if(b){ b.disabled=false; b.textContent=`광고 보고 색종이 ${AD_BONUS}장 더 받기`; }
-  track(ok==='reward'?'reward_done':ok==='unavailable'?'reward_notready':'reward_skip');
-  if(ok==='reward') grantAd();
-  else if(ok==='unavailable') toast('광고를 불러오지 못했어요. 잠시 후 다시 눌러주세요');
-  else if(ok==='closed') toast('광고를 끝까지 보면 색종이를 받을 수 있어요');
+  const pend=adPending; adBusy=false; adPending=null;
+  const purpose=pend?pend.purpose:'paper';
+  track(ok==='reward'?'reward_done':ok==='unavailable'?'reward_notready':'reward_skip', purpose);
+  if(ok==='reward' && pend) pend.onReward();
+  else { renderHome();
+    if(ok==='unavailable') toast('광고를 불러오지 못했어요. 잠시 후 다시 눌러주세요');
+    else if(ok==='closed') toast(purpose==='streak'?'광고를 끝까지 보면 연속 기록을 이어갈 수 있어요':'광고를 끝까지 보면 색종이를 받을 수 있어요'); }
 };
-function showAd(){
-  if(S.adDate===today()||adBusy) return;
-  track('reward_click');
-  if(NATIVE){ adBusy=true; const b=$('#adBtn'); if(b){ b.disabled=true; b.textContent='광고를 불러오는 중이에요'; } NATIVE.showRewardedAd(); return; }
+function runAd(purpose,onReward){
+  if(adBusy) return;
+  track('reward_click',purpose);
+  if(NATIVE){ adBusy=true; adPending={purpose,onReward}; adButtons(false,'광고를 불러오는 중이에요'); NATIVE.showRewardedAd(); return; }
   const a=document.createElement('div'); a.className='ad'; a.innerHTML=`<b>광고 영역</b><span>미리보기라 실제 광고 대신 3초 기다려요</span><span id="adc">3</span>`;
   document.body.appendChild(a); let c=3;
-  const iv=setInterval(()=>{ c--; const el=$('#adc'); if(el) el.textContent=c; if(c<=0){ clearInterval(iv); a.remove(); track('reward_done'); grantAd(); } },1000);
+  const iv=setInterval(()=>{ c--; const el=$('#adc'); if(el) el.textContent=c; if(c<=0){ clearInterval(iv); a.remove(); track('reward_done',purpose); onReward(); } },1000);
 }
-''' + s[b:]
+""" + s[b:]
 # 익명 사용 기록: 미리보기의 빈 track()을 실제로 보내는 것으로 바꾼다 (worker/ 서버, api.ohsangplay.com/crane)
 R("function track(e,mode,k){}", r'''const STATS_URL='https://api.ohsangplay.com/crane/api/events';
 let STQ=[]; try{ STQ=JSON.parse(localStorage.getItem('cranejar.q'))||[]; }catch(e){ STQ=[]; }
@@ -100,6 +104,7 @@ R('/* ---------- boot ---------- */', '''/* ---------- usage stats: launch -----
 /* ---------- boot ---------- */''')
 R('/* ---------- boot ---------- */', '''/* ---------- back button (called by the app) ---------- */
 window.onBackPressed=function(){
+  const c=document.querySelector('.cele'); if(c){ const ok=c.querySelector('#celeOk'); if(ok) ok.click(); else c.remove(); return true; }
   const m=document.querySelector('.modal'); if(m){ m.remove(); return true; }
   if($('#fold')){ closeFold(); return true; }
   return false;
